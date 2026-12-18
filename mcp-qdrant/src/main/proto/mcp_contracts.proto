@@ -15,6 +15,7 @@ service McpQdrantService {
   rpc RebuildDocumentCache(RebuildDocumentCacheRequest) returns (RebuildDocumentCacheResponse);
   rpc CreateCollection(CreateCollectionRequest) returns (CreateCollectionResponse);
   rpc DeleteCollection(DeleteCollectionRequest) returns (DeleteCollectionResponse);
+  rpc SetCollectionModel(SetCollectionModelRequest) returns (SetCollectionModelResponse);
   rpc ListCollections(ListCollectionsRequest) returns (ListCollectionsResponse);
   rpc GetCollectionInfo(GetCollectionInfoRequest) returns (GetCollectionInfoResponse);
   rpc BackupCollection(BackupCollectionRequest) returns (BackupCollectionResponse);
@@ -80,6 +81,9 @@ message CreateCollectionRequest {
   string collection_name = 1;
   int32 dimension = 2;  // Vector dimension (default: 768)
   string distance = 3;    // Distance metric: Cosine, Euclid, Dot (default: Cosine)
+  optional string embedding_model = 4;  // Embedding model this collection uses; recorded
+                                        // in the registry so later ingests/searches resolve
+                                        // the right model even for an empty collection.
 }
 
 message CreateCollectionResponse {
@@ -98,6 +102,17 @@ message DeleteCollectionResponse {
   string error_message = 3;
 }
 
+message SetCollectionModelRequest {
+  string collection_name = 1;
+  string embedding_model = 2;
+}
+
+message SetCollectionModelResponse {
+  bool success = 1;
+  string collection_name = 2;
+  string error_message = 3;
+}
+
 message ListCollectionsRequest {
   // Empty request - no parameters needed
 }
@@ -110,7 +125,9 @@ message CollectionInfo {
   string status = 5;
   int64 cache_size = 6;         // Current cache size limit for this collection
   int32 total_documents = 7;    // Total number of unique documents in collection
-  string embedding_model = 8;   // Embedding model name configured for this collection
+  string embedding_model = 8;   // Embedding model this collection's data was embedded with
+                                // (empty when unknown); resolved from config > registry > point payload
+  string embedding_model_source = 9;  // Where embedding_model came from: config | registry | payload | unknown
 }
 
 message ListCollectionsResponse {

@@ -155,7 +155,7 @@ public class QdrantRepository {
 
     @CacheEvict(value = {"documentListCache", "documentInfoCache"}, allEntries = true)
     public int batchIndex(String collectionName, String documentId, List<DocumentChunk> chunks, List<float[]> vectors,
-                         int dimension, int batchSize) {
+                         int dimension, int batchSize, String embeddingModel) {
         if (chunks.size() != vectors.size()) {
             throw new IllegalArgumentException("Chunks and vectors must have same size: chunks=" 
                 + chunks.size() + ", vectors=" + vectors.size());
@@ -175,6 +175,12 @@ public class QdrantRepository {
                 payload.put("chunk_id", jsonValue(chunk.getChunkId()));
                 payload.put("content", jsonValue(chunk.getContent()));
                 payload.put("sequence", jsonValue(String.valueOf(chunk.getSequenceNumber())));
+
+                // Record the embedding model that produced these vectors so the
+                // knowledge travels with the points (and with any snapshot restore).
+                if (embeddingModel != null && !embeddingModel.isEmpty()) {
+                    payload.put("embedding_model", jsonValue(embeddingModel));
+                }
 
                 if (chunk.getMetadata() != null) {
                     chunk.getMetadata().forEach((key, value) ->

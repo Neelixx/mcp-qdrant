@@ -32,6 +32,8 @@ import com.mcp.qdrant.proto.ListDocumentsResponse;
 import com.mcp.qdrant.proto.McpQdrantServiceGrpc;
 import com.mcp.qdrant.proto.RestoreCollectionRequest;
 import com.mcp.qdrant.proto.RestoreCollectionResponse;
+import com.mcp.qdrant.proto.SetCollectionModelRequest;
+import com.mcp.qdrant.proto.SetCollectionModelResponse;
 
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -168,6 +170,7 @@ public class McpHttpController {
             case "rebuildDocumentCache" -> handleRebuildDocumentCache(params);
             case "createCollection" -> handleCreateCollection(params);
             case "deleteCollection" -> handleDeleteCollection(params);
+            case "setCollectionModel" -> handleSetCollectionModel(params);
             case "backupCollection" -> handleBackupCollection(params);
             case "restoreCollection" -> handleRestoreCollection(params);
             case "resources/list" -> Map.of("resources", java.util.List.of());
@@ -258,9 +261,23 @@ public class McpHttpController {
                         "properties", Map.of(
                             "collectionName", Map.of("type", "string"),
                             "dimension", Map.of("type", "integer"),
-                            "distance", Map.of("type", "string")
+                            "distance", Map.of("type", "string"),
+                            "embeddingModel", Map.of("type", "string", "description",
+                                    "Embedding model this collection's data uses; recorded in the registry so later ingests/searches resolve the right model")
                         ),
                         "required", java.util.List.of("collectionName")
+                    )
+                ),
+                Map.of(
+                    "name", "setCollectionModel",
+                    "description", "Declare which embedding model a collection's data was embedded with (e.g. after importing a snapshot)",
+                    "inputSchema", Map.of(
+                        "type", "object",
+                        "properties", Map.of(
+                            "collectionName", Map.of("type", "string"),
+                            "embeddingModel", Map.of("type", "string")
+                        ),
+                        "required", java.util.List.of("collectionName", "embeddingModel")
                     )
                 ),
                 Map.of(
@@ -378,7 +395,8 @@ public class McpHttpController {
                                 "status", c.getStatus(),
                                 "cacheSize", c.getCacheSize(),
                                 "totalDocuments", c.getTotalDocuments(),
-                                "embeddingModel", c.getEmbeddingModel()
+                                "embeddingModel", c.getEmbeddingModel(),
+                                "embeddingModelSource", c.getEmbeddingModelSource()
                         ))
                         .toList(),
                 "errorMessage", response.getErrorMessage()
@@ -401,7 +419,9 @@ public class McpHttpController {
                         "pointsCount", response.getInfo().getPointsCount(),
                         "vectorDimension", response.getInfo().getVectorDimension(),
                         "distanceMetric", response.getInfo().getDistanceMetric(),
-                        "status", response.getInfo().getStatus()
+                        "status", response.getInfo().getStatus(),
+                        "embeddingModel", response.getInfo().getEmbeddingModel(),
+                        "embeddingModelSource", response.getInfo().getEmbeddingModelSource()
                 ),
                 "errorMessage", response.getErrorMessage()
         );
@@ -494,7 +514,8 @@ public class McpHttpController {
                 "success", response.getSuccess(),
                 "chunksIndexed", response.getChunksIndexed(),
                 "indexedCollections", response.getIndexedCollectionsList(),
-                "failedCollections", response.getFailedCollectionsList()
+                "failedCollections", response.getFailedCollectionsList(),
+                "errorMessage", response.getErrorMessage()
         );
     }
 
@@ -507,14 +528,17 @@ public class McpHttpController {
         // embedding dimension, so the HTTP bridge must not hardcode 768 here.
         int dimension = toInt(params.get("dimension"), 0, 0, 65536);
         String distance = (String) params.getOrDefault("distance", "Cosine");
+        String embeddingModel = (String) params.get("embeddingModel");
 
-        CreateCollectionRequest request = CreateCollectionRequest.newBuilder()
+        CreateCollectionRequest.Builder requestBuilder = CreateCollectionRequest.newBuilder()
                 .setCollectionName(collectionName)
                 .setDimension(dimension)
-                .setDistance(distance)
-                .build();
+                .setDistance(distance);
+        if (embeddingModel != null && !embeddingModel.isEmpty()) {
+            requestBuilder.setEmbeddingModel(embeddingModel);
+        }
 
-        CreateCollectionResponse response = stub.createCollection(request);
+        CreateCollectionResponse response = stub.createCollection(requestBuilder.build());
 
         return Map.of(
                 "success", response.getSuccess(),
@@ -534,6 +558,30 @@ public class McpHttpController {
                 .build();
 
         DeleteCollectionResponse response = stub.deleteCollection(request);
+
+        return Map.of(
+                "success", response.getSuccess(),
+                "collectionName", response.getCollectionName(),
+                "errorMessage", response.getErrorMessage()
+        );
+    }
+
+    private Object handleSetCollectionModel(Map<String, Object> params) {
+        String collectionName = (String) params.get("collectionName");
+        if (collectionName == null || collectionName.isEmpty()) {
+            throw new IllegalArgumentException("collectionName is required");
+        }
+        String embeddingModel = (String) params.get("embeddingModel");
+        if (embeddingModel == null || embeddingModel.isEmpty()) {
+            throw new IllegalArgumentException("embeddingModel is required");
+        }
+
+        SetCollectionModelRequest request = SetCollectionModelRequest.newBuilder()
+                .setCollectionName(collectionName)
+                .setEmbeddingModel(embeddingModel)
+                .build();
+
+        SetCollectionModelResponse response = stub.setCollectionModel(request);
 
         return Map.of(
                 "success", response.getSuccess(),
@@ -729,6 +777,7 @@ public class McpHttpController {
                 case "rebuildDocumentCache" -> handleRebuildDocumentCache(arguments);
                 case "createCollection" -> handleCreateCollection(arguments);
                 case "deleteCollection" -> handleDeleteCollection(arguments);
+                case "setCollectionModel" -> handleSetCollectionModel(arguments);
                 case "backupCollection" -> handleBackupCollection(arguments);
                 case "restoreCollection" -> handleRestoreCollection(arguments);
                 default -> throw new RuntimeException("Unknown tool: " + toolName);
