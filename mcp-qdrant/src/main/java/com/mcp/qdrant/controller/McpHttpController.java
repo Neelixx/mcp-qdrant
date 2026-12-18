@@ -330,6 +330,7 @@ public class McpHttpController {
                         "properties", Map.of(
                             "documentId", Map.of("type", "string"),
                             "content", Map.of("type", "string"),
+                            "collectionName", Map.of("type", "string"),
                             "targetCollections", Map.of("type", "array", "items", Map.of("type", "string")),
                             "chunkSize", Map.of("type", "integer"),
                             "chunkOverlap", Map.of("type", "integer")
@@ -457,8 +458,13 @@ public class McpHttpController {
 
         @SuppressWarnings("unchecked")
         java.util.List<String> targetCollections = (java.util.List<String>) params.get("targetCollections");
-        if (targetCollections == null) {
-            targetCollections = java.util.Collections.emptyList();
+        if (targetCollections == null || targetCollections.isEmpty()) {
+            // Allow a single target collection via 'collectionName' as well, so callers
+            // that pass collectionName do not silently fall through to "all collections".
+            String collectionName = (String) params.get("collectionName");
+            targetCollections = (collectionName != null && !collectionName.isEmpty())
+                    ? java.util.List.of(collectionName)
+                    : java.util.Collections.emptyList();
         }
 
         int chunkSize = toInt(params.get("chunkSize"), 512, 0, 100000);
