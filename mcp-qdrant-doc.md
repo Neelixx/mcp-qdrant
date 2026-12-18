@@ -396,7 +396,8 @@ Ingest a document into Qdrant with automatic text chunking and embedding.
 **Parameters:**
 - `documentId` (string, required): Unique identifier for the document
 - `content` (string, required): Document content to ingest
-- `targetCollections` (array of strings, optional): Collections to add document to (default: configured default collections)
+- `collectionName` (string, optional): Single target collection; used when `targetCollections` is not given. Without any target, the server falls back to the configured mode (`all` = every existing collection, otherwise the configured list)
+- `targetCollections` (array of strings, optional): Collections to add document to (takes precedence over `collectionName`)
 - `chunkSize` (integer, optional): Size of text chunks in characters (default: 1000)
 - `chunkOverlap` (integer, optional): Overlap between chunks in characters (default: 200)
 

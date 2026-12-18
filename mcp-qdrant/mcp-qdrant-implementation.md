@@ -66,7 +66,7 @@ rpc HybridSearch(HybridSearchRequest) returns (HybridSearchResponse);
 
 3.  **Indexing:**
     *   **Dynamic Mode (`all`):** When no explicit targets and `isAllCollections()` is true, fetches all existing collections from Qdrant and indexes to all of them.
-    *   **Specific Mode:** When explicit `targetCollections` provided in request, indexes only to those collections.
+    *   **Specific Mode:** When explicit `targetCollections` provided in request, indexes only to those collections. The HTTP controller also maps a single `collectionName` parameter to `targetCollections`, so callers passing `collectionName` do not silently fall through to the dynamic "all collections" mode.
     *   **Fallback:** When `isAllCollections()` but no collections exist, throws error: "No collections available for ingestion."
     *   Calls `QdrantRepository.batchIndex()` to upsert vectors with metadata.
     *   Auto-creates collection if it doesn't exist.
